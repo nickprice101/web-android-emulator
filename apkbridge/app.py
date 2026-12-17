@@ -1031,7 +1031,7 @@ def detect_package_name(apk_path):
     apk = str(apk_path)
     probes = [
         (["aapt", "dump", "badging", apk], "badging"),
-        (["apkanalyzer", "manifest", "application-id", apk], "plain"),
+        (["apkanalyzer", "apk", "summary", apk], "plain"),
     ]
 
     for cmd, mode in probes:
@@ -1057,9 +1057,12 @@ def detect_package_name(apk_path):
                 if end > start:
                     return line[start:end]
         else:
-            pkg = text.splitlines()[0].strip()
-            if pkg:
-                return pkg
+            # apkanalyzer apk summary returns: "package_id\tversion_code\tversion_name"
+            lines = text.splitlines()
+            if lines:
+                pkg = lines[0].strip().split('\t')[0]
+                if pkg:
+                    return pkg
 
     return ""
 

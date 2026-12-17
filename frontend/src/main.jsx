@@ -1293,7 +1293,7 @@ function App() {
     try {
       setMessage(`Selected ${path}. Checking package details...`);
       let detectedPackage = "";
-      const data = await parseJsonResponse(await fetch(`/api/apk-package?path=${encodeURIComponent(path)}`), "/api/apk-package");
+      const data = await parseJsonResponse(await fetch(`/apk-package?path=${encodeURIComponent(path)}`), "/apk-package");
       if (data.package) {
         detectedPackage = data.package;
         setPackageName(data.package);

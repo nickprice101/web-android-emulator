@@ -5,22 +5,241 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Android Emulator</title>
     <style>
+      :root {
+        --bg-primary: #0d1117;
+        --bg-secondary: #161b22;
+        --bg-tertiary: #21262d;
+        --bg-input: #0d1117;
+        --border-color: #30363d;
+        --border-subtle: #21262d;
+        --text-primary: #e6edf3;
+        --text-secondary: #8b949e;
+        --text-muted: #6e7681;
+        --accent-primary: #58a6ff;
+        --accent-secondary: #1f6feb;
+        --success-bg: #238636;
+        --success-text: #7ee787;
+        --error-bg: #da3633;
+        --error-text: #f85149;
+        --warning-bg: #9e6a03;
+        --warning-text: #d29922;
+        --card-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        --input-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        --hover-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        --transition-fast: 0.15s ease;
+        --transition-normal: 0.2s ease;
+        --tooltip-bg: rgba(22, 27, 34, 0.95);
+        --tooltip-text: #e6edf3;
+        --tooltip-border: #30363d;
+        --tooltip-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        --focus-ring: 2px solid var(--accent-primary);
+        --focus-ring-offset: 2px;
+        --focus-ring-color: var(--accent-primary);
+        --focus-ring-width: 2px;
+      }
       html, body, #root {
         margin: 0;
         padding: 0;
         width: 100%;
         height: 100%;
-        background: #0f1115;
-        color: #e9eef7;
-        font-family: Arial, sans-serif;
+        background: linear-gradient(180deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+        color: var(--text-primary);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
       }
       button, input {
-        background: #232938;
-        color: #e9eef7;
-        border: 1px solid #2b313d;
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+        border: 1px solid var(--border-color);
         border-radius: 8px;
-        padding: 8px 10px;
+        padding: 8px 12px;
+        font-size: 13px;
+        transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
       }
+      button:hover {
+        background: var(--bg-tertiary);
+        border-color: var(--accent-secondary);
+        box-shadow: var(--input-shadow);
+      }
+      button:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-color);
+      }
+      button:active {
+        transform: scale(0.98);
+      }
+      input:focus, textarea:focus {
+        outline: none;
+        border-color: var(--accent-primary);
+        box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-color);
+      }
+
+      /* Tooltip styles */
+      [aria-describedby] {
+        position: relative;
+      }
+
+      .tooltip-container {
+        position: absolute;
+        z-index: 1000;
+        background: var(--tooltip-bg);
+        color: var(--tooltip-text);
+        border: 1px solid var(--tooltip-border);
+        border-radius: 6px;
+        padding: 8px 12px;
+        font-size: 12px;
+        box-shadow: var(--tooltip-shadow);
+        max-width: 300px;
+        pointer-events: none;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.15s ease, visibility 0.15s ease;
+        word-wrap: break-word;
+      }
+
+      .tooltip-container.visible {
+        opacity: 1;
+        visibility: visible;
+      }
+
+      .tooltip-arrow {
+        position: absolute;
+        top: -6px;
+        left: 12px;
+        width: 0;
+        height: 0;
+        border-left: 6px solid transparent;
+        border-right: 6px solid transparent;
+        border-bottom: 6px solid var(--tooltip-border);
+      }
+
+      /* Responsive Design */
+      @media (max-width: 768px) {
+        :root {
+          --header-height: 56px;
+          --sidebar-width: 240px;
+        }
+
+        body {
+          font-size: 14px;
+        }
+
+        .header {
+          height: var(--header-height);
+          padding: 0 12px;
+        }
+
+        .header h1 {
+          font-size: 16px;
+          margin-right: 8px;
+        }
+
+        .header .header-actions {
+          gap: 6px;
+        }
+
+        .header button {
+          padding: 6px 10px;
+          font-size: 12px;
+        }
+
+        .sidebar {
+          width: var(--sidebar-width);
+        }
+
+        .sidebar .sidebar-section {
+          padding: 12px 8px;
+        }
+
+        .sidebar button {
+          padding: 8px 10px;
+          font-size: 12px;
+        }
+
+        .main-content {
+          margin-left: var(--sidebar-width);
+          padding: 12px;
+        }
+
+        .toolbar {
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+
+        .toolbar button {
+          flex: 1 1 auto;
+          min-width: 60px;
+          padding: 8px 10px;
+          font-size: 12px;
+        }
+
+        .apk-path-input-container {
+          flex: 1 1 100%;
+        }
+
+        .log-container {
+          height: calc(100vh - 180px);
+          font-size: 12px;
+        }
+
+        .file-browser {
+          height: calc(100vh - 220px);
+        }
+
+        .file-browser .file-list {
+          max-height: 200px;
+        }
+      }
+
+      @media (max-width: 480px) {
+        body {
+          font-size: 13px;
+        }
+
+        .header h1 {
+          font-size: 14px;
+        }
+
+        .main-content {
+          padding: 10px;
+        }
+
+        .toolbar {
+          flex-direction: column;
+        }
+
+        .toolbar button {
+          width: 100%;
+        }
+
+        .apk-path-input-container {
+          flex: 1 1 100%;
+        }
+
+        .log-container {
+          height: calc(100vh - 160px);
+        }
+
+        .file-browser {
+          height: calc(100vh - 200px);
+        }
+      }
+
+      @media (min-width: 1920px) {
+        body {
+          font-size: 15px;
+        }
+
+        .header {
+          padding: 0 20px;
+        }
+
+        .main-content {
+          padding: 16px;
+        }
+      }
+
     </style>
   </head>
   <body>

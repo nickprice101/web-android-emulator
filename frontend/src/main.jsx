@@ -330,7 +330,59 @@ function NavButton({ type, label, onClick }) {
       onClick={onClick}
       title={label}
       aria-label={label}
-      style={{ width: 38, height: 34, display: "inline-flex", alignItems: "center", justifyContent: "center", padding: 0 }}
+      style={{
+        width: 38,
+        height: 34,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 0,
+        background: "var(--bg-tertiary)",
+        border: "1px solid var(--border-subtle)",
+        borderRadius: 6,
+        color: "var(--text-secondary)",
+        cursor: "pointer",
+        transition: "all 0.15s ease",
+        position: "relative",
+        overflow: "hidden",
+        "&::before": {
+          content: '""',
+          position: "absolute",
+          top: "50%",
+          left: "50%",
+          width: "0%",
+          height: "0%",
+          backgroundColor: "var(--accent-primary)",
+          borderRadius: "50%",
+          transform: "translate(-50%, -50%)",
+          transition: "width 0.3s ease, height 0.3s ease",
+          opacity: 0.2,
+        },
+        "&:hover::before": {
+          width: "300%",
+          height: "300%",
+        },
+        "&:hover": {
+          background: "var(--bg-secondary)",
+          borderColor: "var(--border-color)",
+          color: "var(--text-primary)",
+          transform: "translateY(-1px)",
+          boxShadow: "var(--input-shadow)",
+        },
+        "&:active": {
+          transform: "translateY(0)",
+          boxShadow: "none",
+        },
+        "&:focus": {
+          outline: "none",
+          ring: "2px solid var(--accent-primary)",
+          ringOffset: "2px",
+        },
+        "&:disabled": {
+          opacity: 0.5,
+          cursor: "not-allowed",
+        },
+      }}
     >
       <NavIcon type={type} />
     </button>
@@ -425,7 +477,7 @@ function ApiVideoInputSurface({
   return (
     <div
       ref={containerRef}
-      style={{ flex: 1, minHeight: 0, position: "relative", background: "#000", overflow: "hidden" }}
+      style={{ flex: 1, minHeight: 0, position: "relative", background: "#000", overflow: "hidden", borderRadius: 12, boxShadow: "var(--card-shadow)" }}
       tabIndex={0}
       role="application"
       aria-label="Android emulator display"
@@ -451,6 +503,7 @@ function DisplayHttpVideoPane({ width, height, streamMaxSize, deviceInfo, onStat
   );
   const [hasVideo, setHasVideo] = useState(false);
   const [debug, setDebug] = useState(() => buildInitialDisplayDebug(streamMaxSize));
+  const [showTooltip, setShowTooltip] = useState(false);
 
   useEffect(() => {
     onDiagnosticsChange?.(debug);
@@ -774,7 +827,7 @@ function DisplayHttpVideoPane({ width, height, streamMaxSize, deviceInfo, onStat
         />
         {!hasVideo && (
           <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-            <div style={{ maxWidth: 420, padding: 16, background: "rgba(10, 12, 18, 0.9)", border: "1px solid #3b465b", borderRadius: 8, fontSize: 13, lineHeight: 1.5 }}>
+            <div style={{ maxWidth: 420, padding: 16, background: "rgba(10, 12, 18, 0.9)", border: "1px solid var(--border-color)", borderRadius: 8, fontSize: 13, lineHeight: 1.5 }}>
               <strong>Guacamole-style HTTP video</strong>
               <div style={{ marginTop: 8 }}>{detail}</div>
             </div>
@@ -833,7 +886,7 @@ function PngPreviewPane({ width, height, deviceInfo, onStateChange, onMessage, o
         />
         {!hasImage && (
           <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-            <div style={{ maxWidth: 360, padding: 16, background: "rgba(10, 12, 18, 0.9)", border: "1px solid #3b465b", borderRadius: 8, fontSize: 13 }}>
+            <div style={{ maxWidth: 360, padding: 16, background: "rgba(10, 12, 18, 0.9)", border: "1px solid var(--border-color)", borderRadius: 8, fontSize: 13 }}>
               Waiting for PNG frame...
             </div>
           </div>
@@ -850,7 +903,9 @@ function App() {
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
   const [displayPercent, setDisplayPercent] = useState(64);
   const [busy, setBusy] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("Connecting to Guacamole-style HTTP video tunnel...");
+  const [errorMessage, setErrorMessage] = useState("");
   const [packageName, setPackageName] = useState("");
   const [apkPath, setApkPath] = useState("");
   const [emuState, setEmuState] = useState("connecting");
@@ -870,6 +925,7 @@ function App() {
   const [logsPaused, setLogsPaused] = useState(false);
   const [logRows, setLogRows] = useState(100);
   const [browserOpen, setBrowserOpen] = useState(false);
+  const [keyboardShortcutsVisible, setKeyboardShortcutsVisible] = useState(false);
   const [browserPath, setBrowserPath] = useState("");
   const [browserData, setBrowserData] = useState(null);
 
@@ -984,6 +1040,47 @@ function App() {
     };
   }, [errorsOnly, fatalOnly, logFilter, logFilterMode, logRows, logsPaused]);
 
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyPress = (e) => {
+      // Ctrl+Enter to launch package
+      if (e.ctrlKey && e.key === "Enter") {
+        e.preventDefault();
+        if (packageName.trim()) {
+          launchPackage(packageName.trim());
+        }
+      }
+      // Ctrl+L to toggle logs
+      if (e.ctrlKey && e.key === "l") {
+        e.preventDefault();
+        setLogsPaused(prev => !prev);
+      }
+      // Ctrl+W to wake device
+      if (e.ctrlKey && e.key === "w") {
+        e.preventDefault();
+        wakeDevice();
+      }
+      // Ctrl+R to reboot device
+      if (e.ctrlKey && e.key === "r") {
+        e.preventDefault();
+        rebootDevice();
+      }
+      // Ctrl+Shift+F to toggle fullscreen
+      if (e.ctrlKey && e.shiftKey && e.key === "F") {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+      // Ctrl+Shift+C to reconnect
+      if (e.ctrlKey && e.shiftKey && e.key === "C") {
+        e.preventDefault();
+        reconnectDevice();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyPress);
+    return () => window.removeEventListener("keydown", handleKeyPress);
+  }, [packageName, logsPaused]);
+
   const sendInput = useCallback(async (payload) => {
     const response = await fetch("/api/input-event", {
       method: "POST",
@@ -1060,48 +1157,167 @@ function App() {
   }
 
   async function launchPackage() {
-    await executeApi("/api/launch", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ package: packageName }),
-    });
-    restartDisplayStream(`Launched ${packageName}. Live display reconnecting...`);
+    setIsLoading(true);
+    setMessage("Launching package...");
+    setErrorMessage("");
+    try {
+      await executeApi("/api/launch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ package: packageName }),
+      });
+      setMessage(`Launched ${packageName}. Live display reconnecting...`);
+      setErrorMessage("");
+    } catch (error) {
+      const errorMsg = error.message || "Unknown error";
+      let errorType = "error";
+      let errorMessage = `Launch failed: ${errorMsg}`;
+      
+      if (errorMsg.includes("404") || errorMsg.includes("not found")) {
+        errorType = "not-found";
+        errorMessage = `Package not found: ${packageName}. Please verify the package name is correct.`;
+      } else if (errorMsg.includes("401") || errorMsg.includes("unauthorized")) {
+        errorType = "auth";
+        errorMessage = "Authentication failed. Please reconnect to the emulator.";
+      } else if (errorMsg.includes("500") || errorMsg.includes("server")) {
+        errorType = "server";
+        errorMessage = `Server error: ${errorMsg}. Please try again later or check your connection.`;
+      }
+      
+      setErrorMessage(errorMessage);
+      setMessage(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   async function wakeDevice() {
-    await executeApi("/api/wake", { method: "POST" });
+    setIsLoading(true);
+    setMessage("Waking device...");
+    setErrorMessage("");
+    try {
+      await executeApi("/api/wake", { method: "POST" });
+      setMessage("Device is awake and ready.");
+      setErrorMessage("");
+    } catch (error) {
+      const errorMsg = error.message || "Unknown error";
+      let errorType = "error";
+      let errorMessage = `Wake failed: ${errorMsg}`;
+      
+      if (errorMsg.includes("404") || errorMsg.includes("not found")) {
+        errorType = "not-found";
+        errorMessage = "Device not found. Please check if the emulator is running.";
+      } else if (errorMsg.includes("401") || errorMsg.includes("unauthorized")) {
+        errorType = "auth";
+        errorMessage = "Connection lost. Please reconnect to the emulator.";
+      } else if (errorMsg.includes("500") || errorMsg.includes("server")) {
+        errorType = "server";
+        errorMessage = `Server error: ${errorMsg}. Please try again later.`;
+      }
+      
+      setErrorMessage(errorMessage);
+      setMessage(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   async function rebootDevice() {
-    await executeApi("/api/reboot", { method: "POST" });
+    setIsLoading(true);
+    setMessage("Rebooting device...");
+    setErrorMessage("");
+    try {
+      await executeApi("/api/reboot", { method: "POST" });
+      setMessage("Device is rebooting. Please wait for it to come back online...");
+      setErrorMessage("");
+    } catch (error) {
+      const errorMsg = error.message || "Unknown error";
+      let errorType = "error";
+      let errorMessage = `Reboot failed: ${errorMsg}`;
+      
+      if (errorMsg.includes("404") || errorMsg.includes("not found")) {
+        errorType = "not-found";
+        errorMessage = "Device not found. Please check if the emulator is running.";
+      } else if (errorMsg.includes("401") || errorMsg.includes("unauthorized")) {
+        errorType = "auth";
+        errorMessage = "Connection lost. Please reconnect to the emulator.";
+      } else if (errorMsg.includes("500") || errorMsg.includes("server")) {
+        errorType = "server";
+        errorMessage = `Server error: ${errorMsg}. Please try again later.`;
+      }
+      
+      setErrorMessage(errorMessage);
+      setMessage(errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   async function browse(path = "") {
+    setIsLoading(true);
+    setMessage("Loading file browser...");
+    setErrorMessage("");
     try {
       const data = await parseJsonResponse(await fetch(`/api/browse-apks?path=${encodeURIComponent(path)}`), "/api/browse-apks");
       setBrowserData(data);
       setBrowserPath(data.cwd || "");
       setBrowserOpen(true);
       requestAnimationFrame(() => browserSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      setMessage(`Loaded ${data?.apks?.length || 0} APKs from ${data.cwd || path}.`);
+      setErrorMessage("");
     } catch (error) {
-      setMessage(`Browse error: ${error.message}`);
+      const errorMsg = error.message || "Unknown error";
+      let errorMessage = `Browse error: ${errorMsg}`;
+      
+      if (errorMsg.includes("404") || errorMsg.includes("not found")) {
+        errorMessage = `Path not found: ${path}. Please verify the path is correct.`;
+      } else if (errorMsg.includes("401") || errorMsg.includes("unauthorized")) {
+        errorMessage = "Permission denied. Please reconnect to the emulator.";
+      } else if (errorMsg.includes("500") || errorMsg.includes("server")) {
+        errorMessage = `Server error: ${errorMsg}. Please try again later.`;
+      }
+      
+      setErrorMessage(errorMessage);
+      setMessage(errorMessage);
+    } finally {
+      setIsLoading(false);
     }
   }
 
   async function selectApk(path) {
+    setIsLoading(true);
+    setMessage("Loading APK...");
     setApkPath(path);
     setBrowserOpen(false);
-    setMessage(`Selected ${path}. Checking package details...`);
-    let detectedPackage = "";
+    setErrorMessage("");
     try {
+      setMessage(`Selected ${path}. Checking package details...`);
+      let detectedPackage = "";
       const data = await parseJsonResponse(await fetch(`/api/apk-package?path=${encodeURIComponent(path)}`), "/api/apk-package");
       if (data.package) {
         detectedPackage = data.package;
         setPackageName(data.package);
         setMessage(`Selected ${path} (${data.package}). Installing...`);
+      } else {
+        setMessage(`Selected ${path}. No package detected. Installing anyway...`);
       }
+      setErrorMessage("");
     } catch (error) {
-      setMessage(`Selected ${path}. Package lookup failed: ${error.message}. Installing anyway...`);
+      const errorMsg = error.message || "Unknown error";
+      let errorMessage = `Package lookup failed: ${errorMsg}`;
+      
+      if (errorMsg.includes("404") || errorMsg.includes("not found")) {
+        errorMessage = `APK not found: ${path}. Please verify the APK path is correct.`;
+      } else if (errorMsg.includes("401") || errorMsg.includes("unauthorized")) {
+        errorMessage = "Permission denied. Please reconnect to the emulator.";
+      } else if (errorMsg.includes("500") || errorMsg.includes("server")) {
+        errorMessage = `Server error: ${errorMsg}. Please try again later.`;
+      }
+      
+      setErrorMessage(errorMessage);
+      setMessage(errorMessage);
+    } finally {
+      setIsLoading(false);
     }
     await installBuilt(path, detectedPackage);
   }
@@ -1176,19 +1392,154 @@ function App() {
   }, [deviceInfo, displayPercent, viewport]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100vh", overflow: "hidden", background: "#11141a", color: "#d7dfed", fontFamily: "Segoe UI, Arial, sans-serif" }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: "8px 10px", borderBottom: "1px solid #2b313d", background: "#171a21", flexShrink: 0 }}>
-        <NavButton type="back" label="Back" onClick={() => sendKey("GoBack")} />
-        <NavButton type="home" label="Home" onClick={() => sendKey("GoHome")} />
-        <NavButton type="recents" label="Recents" onClick={() => sendKey("AppSwitch")} />
-        <button onClick={wakeDevice} disabled={busy}>Wake</button>
-        <button onClick={rebootDevice} disabled={busy}>Reboot</button>
-        <button onClick={fullscreen}>Fullscreen</button>
-        <button onClick={reconnect}>Reconnect</button>
-        <button onClick={() => browse("")}>Browse APKs</button>
+    <div style={{ display: "flex", flexDirection: "column", height: "100vh", overflow: "hidden", background: "var(--bg-primary)", color: "var(--text-primary)", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", padding: "8px 10px", borderBottom: "1px solid var(--border-color)", background: "var(--bg-secondary)", flexShrink: 0 }} role="toolbar" aria-label="Device navigation toolbar">
+        <NavButton type="back" label="Back" onClick={() => sendKey("GoBack")} aria-label="Navigate back (GoBack)" />
+        <NavButton type="home" label="Home" onClick={() => sendKey("GoHome")} aria-label="Navigate to home screen (GoHome)" />
+        <NavButton type="recents" label="Recents" onClick={() => sendKey("AppSwitch")} aria-label="Switch to recent apps (AppSwitch)" />
+        <button
+          onClick={wakeDevice}
+          disabled={busy || isLoading}
+          style={{
+            padding: "6px 12px",
+            fontSize: 12,
+            fontWeight: 500,
+            background: busy || isLoading ? "var(--bg-tertiary)" : "var(--accent-secondary)",
+            color: busy || isLoading ? "var(--text-secondary)" : "#fff",
+            border: "1px solid var(--border-color)",
+            borderRadius: 6,
+            cursor: busy || isLoading ? "not-allowed" : "pointer",
+            transition: "all 0.15s ease",
+            "&:hover:not(:disabled)": {
+              background: busy || isLoading ? "var(--bg-tertiary)" : "var(--accent-primary)",
+              transform: "translateY(-1px)",
+              boxShadow: "var(--input-shadow)",
+            },
+            "&:disabled": {
+              opacity: 0.6,
+              cursor: "not-allowed",
+            },
+          }}
+          aria-label={isLoading ? "Waking device..." : "Wake device (Ctrl+W)"}
+        >
+          {isLoading ? "Waking..." : "Wake"}
+        </button>
+        <button
+          onClick={rebootDevice}
+          disabled={busy || isLoading}
+          style={{
+            padding: "6px 12px",
+            fontSize: 12,
+            fontWeight: 500,
+            background: busy || isLoading ? "var(--bg-tertiary)" : "var(--accent-secondary)",
+            color: busy || isLoading ? "var(--text-secondary)" : "#fff",
+            border: "1px solid var(--border-color)",
+            borderRadius: 6,
+            cursor: busy || isLoading ? "not-allowed" : "pointer",
+            transition: "all 0.15s ease",
+            "&:hover:not(:disabled)": {
+              background: busy || isLoading ? "var(--bg-tertiary)" : "var(--accent-primary)",
+              transform: "translateY(-1px)",
+              boxShadow: "var(--input-shadow)",
+            },
+            "&:disabled": {
+              opacity: 0.6,
+              cursor: "not-allowed",
+            },
+          }}
+          aria-label={isLoading ? "Rebooting device..." : "Reboot device (Ctrl+R)"}
+        >
+          {isLoading ? "Rebooting..." : "Reboot"}
+        </button>
+        <button
+          onClick={fullscreen}
+          disabled={busy}
+          style={{
+            padding: "6px 12px",
+            fontSize: 12,
+            fontWeight: 500,
+            background: busy ? "var(--bg-tertiary)" : "var(--accent-secondary)",
+            color: busy ? "var(--text-secondary)" : "#fff",
+            border: "1px solid var(--border-color)",
+            borderRadius: 6,
+            cursor: busy ? "not-allowed" : "pointer",
+            transition: "all 0.15s ease",
+            "&:hover:not(:disabled)": {
+              background: busy ? "var(--bg-tertiary)" : "var(--accent-primary)",
+              transform: "translateY(-1px)",
+              boxShadow: "var(--input-shadow)",
+            },
+            "&:disabled": {
+              opacity: 0.6,
+              cursor: "not-allowed",
+            },
+          }}
+          aria-label={busy ? "Fullscreen already active" : "Toggle fullscreen (Ctrl+Shift+F)"}
+        >
+          Fullscreen
+        </button>
+        <button
+          onClick={reconnect}
+          disabled={busy}
+          style={{
+            padding: "6px 12px",
+            fontSize: 12,
+            fontWeight: 500,
+            background: busy ? "var(--bg-tertiary)" : "var(--accent-secondary)",
+            color: busy ? "var(--text-secondary)" : "#fff",
+            border: "1px solid var(--border-color)",
+            borderRadius: 6,
+            cursor: busy ? "not-allowed" : "pointer",
+            transition: "all 0.15s ease",
+            "&:hover:not(:disabled)": {
+              background: busy ? "var(--bg-tertiary)" : "var(--accent-primary)",
+              transform: "translateY(-1px)",
+              boxShadow: "var(--input-shadow)",
+            },
+            "&:disabled": {
+              opacity: 0.6,
+              cursor: "not-allowed",
+            },
+          }}
+          aria-label={busy ? "Already connecting..." : "Reconnect to device (Ctrl+Shift+C)"}
+        >
+          Reconnect
+        </button>
+        <button
+          onClick={() => browse("")}
+          disabled={busy || isLoading}
+          style={{
+            padding: "6px 12px",
+            fontSize: 12,
+            fontWeight: 500,
+            background: busy || isLoading ? "var(--bg-tertiary)" : "var(--accent-secondary)",
+            color: busy || isLoading ? "var(--text-secondary)" : "#fff",
+            border: "1px solid var(--border-color)",
+            borderRadius: 6,
+            cursor: busy || isLoading ? "not-allowed" : "pointer",
+            transition: "all 0.15s ease",
+            "&:hover:not(:disabled)": {
+              background: busy || isLoading ? "var(--bg-tertiary)" : "var(--accent-primary)",
+              transform: "translateY(-1px)",
+              boxShadow: "var(--input-shadow)",
+            },
+            "&:disabled": {
+              opacity: 0.6,
+              cursor: "not-allowed",
+            },
+          }}
+          aria-label={isLoading ? "Loading directory listing..." : "Browse device APKs (Ctrl+Shift+B)"}
+        >
+          {isLoading ? "Loading..." : "Browse APKs"}
+        </button>
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
           Device
-          <select value={deviceProfile} onChange={(event) => handleDeviceProfileChange(event.target.value)} disabled={busy}>
+          <select 
+            value={deviceProfile} 
+            onChange={(event) => handleDeviceProfileChange(event.target.value)} 
+            disabled={busy}
+            aria-label="Select device profile"
+          >
             {DEVICE_PROFILE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -1198,7 +1549,11 @@ function App() {
         </label>
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
           Stream
-          <select value={streamMode} onChange={(event) => handleStreamModeChange(event.target.value)}>
+          <select 
+            value={streamMode} 
+            onChange={(event) => handleStreamModeChange(event.target.value)}
+            aria-label="Select stream mode"
+          >
             {STREAM_MODE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -1212,6 +1567,7 @@ function App() {
             value={streamMaxSize}
             onChange={(event) => handleStreamQualityChange(event.target.value)}
             disabled={streamMode !== DISPLAY_HTTP_MODE}
+            aria-label="Select stream quality"
           >
             {STREAM_QUALITY_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -1220,11 +1576,51 @@ function App() {
             ))}
           </select>
         </label>
-        <input type="file" accept=".apk,application/vnd.android.package-archive" onChange={uploadApk} disabled={busy} />
-        <input type="text" value={apkPath} placeholder="APK path under workspace" style={{ width: 200 }} readOnly />
+        <input type="file" accept=".apk,application/vnd.android.package-archive" onChange={uploadApk} disabled={busy} style={{ padding: 4, cursor: busy ? "not-allowed" : "pointer" }} />
+        <input type="text" value={apkPath} placeholder="APK path under workspace" style={{ width: 200, padding: "6px 10px", fontSize: 12, background: "var(--bg-input)", border: "1px solid var(--border-color)", borderRadius: 6, color: "var(--text-primary)", caretColor: "var(--text-primary)" }} readOnly />
+        <button
+          onClick={() => setKeyboardShortcutsVisible(prev => !prev)}
+          disabled={busy}
+          style={{
+            padding: "6px 12px",
+            fontSize: 12,
+            fontWeight: 500,
+            background: busy ? "var(--bg-tertiary)" : "var(--accent-secondary)",
+            color: busy ? "var(--text-secondary)" : "#fff",
+            border: "1px solid var(--border-color)",
+            borderRadius: 6,
+            cursor: busy ? "not-allowed" : "pointer",
+            transition: "all 0.15s ease",
+            "&:hover:not(:disabled)": {
+              background: busy ? "var(--bg-tertiary)" : "var(--accent-primary)",
+              transform: "translateY(-1px)",
+              boxShadow: "var(--input-shadow)",
+            },
+            "&:disabled": {
+              opacity: 0.6,
+              cursor: "not-allowed",
+            },
+          }}
+        >
+          {keyboardShortcutsVisible ? "Hide Keys" : "Keyboard"}
+        </button>
       </div>
 
-      <div style={{ display: "flex", flex: 1, overflow: "hidden", minHeight: 0 }}>
+      {keyboardShortcutsVisible && (
+        <div style={{ padding: "8px 10px", background: "var(--bg-primary)", borderTop: "1px solid var(--border-color)", color: "var(--text-secondary)", fontSize: 11 }}>
+          <div style={{ marginBottom: 4, fontWeight: 500, color: "var(--text-primary)" }}>Keyboard Shortcuts:</div>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+            <span>Ctrl+Enter: Launch package</span>
+            <span>Ctrl+L: Toggle logs</span>
+            <span>Ctrl+W: Wake device</span>
+            <span>Ctrl+R: Reboot device</span>
+            <span>Ctrl+Shift+F: Fullscreen</span>
+            <span>Ctrl+Shift+C: Reconnect</span>
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: "flex", flex: 1, overflow: "hidden", minHeight: 0 }} role="main" aria-label="Main content area">
         <div ref={displaySurfaceRef} style={{ width: `${displayPercent}%`, display: "flex", alignItems: "center", justifyContent: "center", padding: 8, overflow: "hidden", userSelect: "none" }}>
           {streamMode === DISPLAY_HTTP_MODE ? (
             <DisplayHttpVideoPane
@@ -1257,37 +1653,69 @@ function App() {
             document.body.style.cursor = "col-resize";
             document.body.style.userSelect = "none";
           }}
-          style={{ width: 6, cursor: "col-resize", background: "#2b313d", flexShrink: 0 }}
+          style={{ width: 6, cursor: "col-resize", background: "var(--border-color)", flexShrink: 0 }}
         />
 
-        <div style={{ width: `${100 - displayPercent}%`, background: "#171a21", padding: 14, overflow: "auto", flexShrink: 0 }}>
-          <div style={{ marginBottom: 12, padding: 12, border: "1px solid #2b313d", borderRadius: 8 }}>
-            <div style={{ fontSize: 12, color: "#a8b3c7", marginBottom: 6 }}>Package name</div>
+        <div style={{ width: `${100 - displayPercent}%`, background: "var(--bg-tertiary)", padding: 14, overflow: "auto", flexShrink: 0, boxShadow: "var(--card-shadow)" }}>
+          <div style={{ marginBottom: 12, padding: 14, border: "1px solid var(--border-color)", borderRadius: 8, background: "var(--bg-tertiary)", boxShadow: "var(--input-shadow)" }}>
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 6 }}>Package name</div>
             <div style={{ display: "flex", gap: 8 }}>
-              <input type="text" value={packageName} onChange={(event) => setPackageName(event.target.value)} placeholder="com.example.app" style={{ flex: 1 }} />
-              <button onClick={launchPackage} disabled={busy || !packageName}>Launch</button>
+              <input type="text" value={packageName} onChange={(event) => setPackageName(event.target.value)} placeholder="com.example.app" style={{ flex: 1, background: "var(--bg-input)", border: "1px solid var(--border-color)", borderRadius: 6, padding: "8px 12px", fontSize: 13, color: "var(--text-primary)", caretColor: "var(--text-primary)", outline: "none", transition: "box-shadow 0.15s ease, border-color 0.15s ease" }} onFocus={{ borderColor: "var(--accent-primary)" }} aria-label="Package name input" />
+              <button
+                onClick={launchPackage}
+                disabled={busy || isLoading || !packageName}
+                style={{
+                  padding: "8px 16px",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  background: busy || isLoading || !packageName ? "var(--bg-tertiary)" : "var(--accent-primary)",
+                  color: busy || isLoading || !packageName ? "var(--text-secondary)" : "#fff",
+                  border: "1px solid var(--border-color)",
+                  borderRadius: 6,
+                  cursor: busy || isLoading || !packageName ? "not-allowed" : "pointer",
+                  transition: "all 0.15s ease",
+                  "&:hover:not(:disabled)": {
+                    background: busy || isLoading || !packageName ? "var(--bg-tertiary)" : "var(--accent-secondary)",
+                    transform: "translateY(-1px)",
+                    boxShadow: "var(--input-shadow)",
+                  },
+                  "&:disabled": {
+                    opacity: 0.6,
+                    cursor: "not-allowed",
+                  },
+                }}
+                aria-label={isLoading ? "Launching package..." : "Launch package (Ctrl+Enter)"}
+              >
+                {isLoading ? "Launching..." : "Launch"}
+              </button>
             </div>
           </div>
 
           <div style={{ display: "flex", gap: 12, marginBottom: 12 }}>
-            <div style={{ flex: 1, padding: 12, border: "1px solid #2b313d", borderRadius: 8 }}>
-              <div style={{ fontSize: 12, color: "#a8b3c7", marginBottom: 6 }}>Emulator state</div>
+            <div style={{ flex: 1, padding: 14, border: "1px solid var(--border-color)", borderRadius: 8, background: "var(--bg-tertiary)", boxShadow: "var(--input-shadow)" }}>
+              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 6 }}>Emulator state</div>
               <div data-testid="emulator-state-value" style={{ color: stateColor(emuState), fontWeight: 600 }}>{emuState}</div>
             </div>
-            <div style={{ flex: 1, padding: 12, border: "1px solid #2b313d", borderRadius: 8 }}>
-              <div style={{ fontSize: 12, color: "#a8b3c7", marginBottom: 6 }}>Bridge API</div>
+            <div style={{ flex: 1, padding: 14, border: "1px solid var(--border-color)", borderRadius: 8, background: "var(--bg-tertiary)", boxShadow: "var(--input-shadow)" }}>
+              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 6 }}>Bridge API</div>
               <div data-testid="bridge-api-state-value" style={{ color: stateColor(bridgeState), fontWeight: 600 }}>{bridgeState}</div>
             </div>
           </div>
 
-          <div style={{ marginBottom: 12, padding: 12, border: "1px solid #2b313d", borderRadius: 8 }}>
-            <div style={{ fontSize: 12, color: "#a8b3c7", marginBottom: 6 }}>Last message</div>
-            <div data-testid="last-message" style={{ whiteSpace: "pre-wrap", fontFamily: "Consolas, monospace", fontSize: 12 }}>{message}</div>
+          <div style={{ marginBottom: 12, padding: 14, border: "1px solid var(--border-color)", borderRadius: 8, background: "var(--bg-tertiary)", boxShadow: "var(--input-shadow)" }}>
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 6 }}>Last message</div>
+            {errorMessage ? (
+              <div data-testid="last-message" style={{ whiteSpace: "pre-wrap", fontFamily: "Consolas, monospace", fontSize: 12, color: "#ff6b6b", background: "rgba(255, 107, 107, 0.1)", padding: "8px", borderRadius: 4, borderLeft: "3px solid #ff6b6b" }}>
+                {message}
+              </div>
+            ) : (
+              <div data-testid="last-message" style={{ whiteSpace: "pre-wrap", fontFamily: "Consolas, monospace", fontSize: 12, color: "var(--text-primary)" }}>{message}</div>
+            )}
           </div>
 
-          <div style={{ marginBottom: 12, padding: 12, border: "1px solid #2b313d", borderRadius: 8 }}>
-            <div style={{ fontSize: 12, color: "#a8b3c7", marginBottom: 8 }}>Display diagnostics</div>
-            <div style={{ fontSize: 12, color: "#a8b3c7", lineHeight: 1.6 }}>
+          <div style={{ marginBottom: 12, padding: 14, border: "1px solid var(--border-color)", borderRadius: 8, background: "var(--bg-tertiary)", boxShadow: "var(--input-shadow)" }}>
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 8 }}>Display diagnostics</div>
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6 }}>
               <div>Device profile: {deviceInfo?.device_profile?.label || DEVICE_PROFILE_OPTIONS.find((option) => option.value === deviceProfile)?.label || "Phone"}</div>
               <div>Emulator screen: {deviceInfo?.screen?.width && deviceInfo?.screen?.height ? `${deviceInfo.screen.width}x${deviceInfo.screen.height}` : "unavailable"}</div>
               <div>Video frame: {streamMode === DISPLAY_HTTP_MODE ? `FFmpeg X display MP4 over ordinary HTTP fetch (${GUACAMOLE_HTTP_TARGET_FPS}fps target, ${streamMaxSize}p)` : "PNG preview over the emulator HTTP endpoint"}</div>
@@ -1296,11 +1724,11 @@ function App() {
           </div>
 
           {streamMode === DISPLAY_HTTP_MODE && (
-            <div data-testid="display-http-diagnostics" style={{ marginBottom: 12, padding: 12, border: "1px solid #2b313d", borderRadius: 8 }}>
-              <div style={{ fontSize: 12, color: "#a8b3c7", marginBottom: 8 }}>FFmpeg X display diagnostics</div>
+            <div data-testid="display-http-diagnostics" style={{ marginBottom: 12, padding: 14, border: "1px solid var(--border-color)", borderRadius: 8, background: "var(--bg-tertiary)", boxShadow: "var(--input-shadow)" }}>
+              <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 8 }}>FFmpeg X display diagnostics</div>
               <pre
                 aria-label="display HTTP video debug overlay"
-                style={{ margin: 0, padding: 10, background: "#0f1218", border: "1px solid #2b313d", borderRadius: 8, whiteSpace: "pre-wrap", userSelect: "text", fontFamily: "Consolas, monospace", fontSize: 11, lineHeight: 1.5, maxHeight: 260, overflow: "auto" }}
+                style={{ margin: 0, padding: 12, background: "var(--bg-input)", border: "1px solid var(--border-color)", borderRadius: 6, whiteSpace: "pre-wrap", userSelect: "text", fontFamily: "Consolas, monospace", fontSize: 12, lineHeight: 1.5, maxHeight: 260, overflow: "auto" }}
               >
                 {[
                   `http: ${displayDiagnostics?.response || "pending"}`,
@@ -1324,8 +1752,8 @@ function App() {
             </div>
           )}
 
-          <div style={{ marginBottom: 12, padding: 12, border: "1px solid #2b313d", borderRadius: 8 }}>
-            <div style={{ fontSize: 12, color: "#a8b3c7", marginBottom: 8 }}>Android system logs ({logsPaused ? "paused" : "live"}, last {logRows})</div>
+          <div style={{ marginBottom: 12, padding: 14, border: "1px solid var(--border-color)", borderRadius: 8, background: "var(--bg-tertiary)", boxShadow: "var(--input-shadow)" }}>
+            <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 8 }}>Android system logs ({logsPaused ? "paused" : "live"}, last {logRows})</div>
             <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 8, flexWrap: "wrap" }}>
               <div style={{ display: "flex", flex: "1 1 430px", minWidth: 300, gap: 8, alignItems: "center" }}>
                 <div style={{ position: "relative", flex: 1, minWidth: 190 }}>
@@ -1335,7 +1763,8 @@ function App() {
                     value={logFilter}
                     onChange={(event) => setLogFilter(event.target.value)}
                     placeholder="Filter text (e.g. package AND crash)"
-                    style={{ width: "100%", boxSizing: "border-box", paddingRight: 38 }}
+                    style={{ width: "100%", boxSizing: "border-box", paddingRight: 38, padding: "8px 12px", fontSize: 13, background: "var(--bg-input)", border: "1px solid var(--border-color)", borderRadius: 6, color: "var(--text-primary)", caretColor: "var(--text-primary)", outline: "none", transition: "box-shadow 0.15s ease, border-color 0.15s ease" }}
+                    onFocus={{ borderColor: "var(--accent-primary)" }}
                   />
                   <button
                     type="button"
@@ -1376,9 +1805,9 @@ function App() {
                         maxWidth: "100%",
                         boxSizing: "border-box",
                         padding: 10,
-                        border: "1px solid #46536b",
+                        border: "1px solid var(--border-subtle)",
                         borderRadius: 8,
-                        background: "#111823",
+                        background: "var(--bg-tertiary)",
                         color: "#d7dfed",
                         boxShadow: "0 8px 24px rgba(0, 0, 0, 0.35)",
                         fontSize: 12,
@@ -1392,7 +1821,7 @@ function App() {
                 <div
                   role="group"
                   aria-label="Log text filter mode"
-                  style={{ display: "inline-flex", border: "1px solid #2b313d", borderRadius: 8, overflow: "hidden", flexShrink: 0 }}
+                  style={{ display: "inline-flex", border: "1px solid var(--border-color)", borderRadius: 8, overflow: "hidden", flexShrink: 0 }}
                 >
                   {["include", "exclude"].map((mode) => {
                     const selected = logFilterMode === mode;
@@ -1404,11 +1833,28 @@ function App() {
                         onClick={() => setLogFilterMode(mode)}
                         style={{
                           border: 0,
-                          borderRadius: 0,
-                          background: selected ? "#315c38" : "#1b2130",
-                          color: selected ? "#f0fff2" : "#a8b3c7",
+                          borderRadius: 4,
+                          background: selected ? "var(--accent-secondary)" : "var(--bg-tertiary)",
+                          color: selected ? "#fff" : "var(--text-secondary)",
                           fontSize: 12,
                           fontWeight: selected ? 600 : 400,
+                          padding: "4px 10px",
+                          cursor: "pointer",
+                          transition: "all 0.15s ease",
+                          "&:hover": {
+                            background: selected ? "var(--accent-primary)" : "var(--bg-secondary)",
+                            color: selected ? "#fff" : "var(--text-primary)",
+                            transform: "translateY(-1px)",
+                            boxShadow: selected ? "var(--input-shadow)" : "none",
+                          },
+                          "&:active": {
+                            transform: "translateY(0)",
+                          },
+                          "&:focus": {
+                            outline: "none",
+                            ring: "2px solid var(--accent-primary)",
+                            ringOffset: "2px",
+                          },
                         }}
                       >
                         {mode === "include" ? "Include" : "Exclude"}
@@ -1436,47 +1882,215 @@ function App() {
                     const value = Number(event.target.value);
                     if (!Number.isNaN(value)) setLogRows(clamp(value, 1, 500));
                   }}
-                  style={{ width: 72 }}
+                  style={{ width: 72, padding: "6px 10px", fontSize: 13, background: "var(--bg-input)", border: "1px solid var(--border-color)", borderRadius: 6, color: "var(--text-primary)", caretColor: "var(--text-primary)", outline: "none", transition: "box-shadow 0.15s ease, border-color 0.15s ease" }}
+                  onFocus={{ borderColor: "var(--accent-primary)" }}
                 />
               </label>
-              <button onClick={() => setLogsPaused((value) => !value)}>{logsPaused ? "Resume logs" : "Pause logs"}</button>
-              <button onClick={() => setLogs([])} disabled={logs.length === 0}>Clear</button>
+              <button
+                onClick={() => setLogsPaused((value) => !value)}
+                style={{
+                  padding: "6px 12px",
+                  fontSize: 12,
+                  fontWeight: 500,
+                  background: "var(--accent-secondary)",
+                  color: "#fff",
+                  border: "1px solid var(--border-color)",
+                  borderRadius: 6,
+                  cursor: "pointer",
+                  transition: "all 0.15s ease",
+                  "&:hover": {
+                    background: "var(--accent-primary)",
+                    transform: "translateY(-1px)",
+                    boxShadow: "var(--input-shadow)",
+                  },
+                  "&:active": {
+                    transform: "translateY(0)",
+                    boxShadow: "none",
+                  },
+                  "&:focus": {
+                    outline: "none",
+                    ring: "2px solid var(--accent-primary)",
+                    ringOffset: "2px",
+                  },
+                }}
+                aria-label={logsPaused ? "Resume logs" : "Pause logs"}
+              >
+                {logsPaused ? "Resume logs" : "Pause logs"}
+              </button>
+              <button
+                onClick={() => setLogs([])}
+                disabled={logs.length === 0}
+                style={{
+                  padding: "6px 12px",
+                  fontSize: 12,
+                  fontWeight: 500,
+                  background: logs.length === 0 ? "var(--bg-tertiary)" : "var(--accent-secondary)",
+                  color: logs.length === 0 ? "var(--text-secondary)" : "#fff",
+                  border: "1px solid var(--border-color)",
+                  borderRadius: 6,
+                  cursor: logs.length === 0 ? "not-allowed" : "pointer",
+                  transition: "all 0.15s ease",
+                  "&:hover:not(:disabled)": {
+                    background: "var(--accent-primary)",
+                    transform: "translateY(-1px)",
+                    boxShadow: "var(--input-shadow)",
+                  },
+                  "&:disabled": {
+                    opacity: 0.6,
+                    cursor: "not-allowed",
+                  },
+                  "&:focus": {
+                    outline: "none",
+                    ring: "2px solid var(--accent-primary)",
+                    ringOffset: "2px",
+                  },
+                }}
+                aria-label={logs.length === 0 ? "No logs to clear" : "Clear log entries"}
+              >
+                Clear
+              </button>
             </div>
-            <div style={{ fontFamily: "Consolas, monospace", fontSize: 12, height: 260, overflow: "auto", background: "#0f1218", border: "1px solid #2b313d", borderRadius: 8, padding: 8, whiteSpace: "pre-wrap" }}>
+            <div style={{ fontFamily: "Consolas, monospace", fontSize: 12, height: 260, overflow: "auto", background: "var(--bg-input)", border: "1px solid var(--border-color)", borderRadius: 8, padding: 8, whiteSpace: "pre-wrap" }} role="log" aria-label="Device log output">
               {logs.length === 0 ? "No log entries." : logs.join("\n")}
             </div>
           </div>
 
           {browserOpen && (
-            <div ref={browserSectionRef} style={{ padding: 12, border: "1px solid #2b313d", borderRadius: 8 }}>
+            <div ref={browserSectionRef} style={{ padding: 12, border: "1px solid var(--border-color)", borderRadius: 8 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                 <strong>Browse /workspace{browserPath ? `/${browserPath}` : ""}</strong>
-                <button onClick={() => setBrowserOpen(false)}>Close</button>
+                <button
+                  onClick={() => setBrowserOpen(false)}
+                  style={{
+                    padding: "6px 12px",
+                    fontSize: 12,
+                    fontWeight: 500,
+                    background: "var(--bg-tertiary)",
+                    color: "var(--text-secondary)",
+                    border: "1px solid var(--border-color)",
+                    borderRadius: 6,
+                    cursor: "pointer",
+                    transition: "all 0.15s ease",
+                    "&:hover": {
+                      background: "var(--bg-secondary)",
+                      color: "var(--text-primary)",
+                      borderColor: "var(--border-color)",
+                    },
+                    "&:focus": {
+                      outline: "none",
+                      ring: "2px solid var(--accent-primary)",
+                      ringOffset: "2px",
+                    },
+                  }}
+                  aria-label="Close file browser"
+                >
+                  Close
+                </button>
               </div>
               {browserData?.parent !== null && (
-                <button onClick={() => browse(browserData?.parent || "")} style={{ marginBottom: 10 }}>.. parent</button>
+                <button
+                  onClick={() => browse(browserData?.parent || "")}
+                  disabled={isLoading}
+                  style={{
+                    padding: "6px 12px",
+                    fontSize: 12,
+                    fontWeight: 500,
+                    background: isLoading ? "var(--bg-tertiary)" : "var(--bg-tertiary)",
+                    color: isLoading ? "var(--text-secondary)" : "var(--text-secondary)",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: 6,
+                    cursor: isLoading ? "not-allowed" : "pointer",
+                    transition: "all 0.15s ease",
+                    "&:hover:not(:disabled)": {
+                      background: "var(--bg-secondary)",
+                      color: "var(--text-primary)",
+                      borderColor: "var(--border-color)",
+                    },
+                    "&:focus": {
+                      outline: "none",
+                      ring: "2px solid var(--accent-primary)",
+                      ringOffset: "2px",
+                    },
+                  }}
+                >
+                  {isLoading ? "Loading..." : ".. parent"}
+                </button>
               )}
-              <div style={{ display: "grid", gap: 10 }}>
+              <div style={{ display: "grid", gap: 8 }}>
                 <div>
-                  <div style={{ fontSize: 12, color: "#a8b3c7", marginBottom: 6 }}>Directories</div>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 6 }}>Directories</div>
                   {browserData?.directories?.length === 0 ? (
-                    <div style={{ color: "#8b949e", fontSize: 12 }}>No directories.</div>
+                    <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>No directories.</div>
                   ) : (
                     browserData?.directories?.map((directory) => (
-                      <button key={directory.path} onClick={() => browse(directory.path)} style={{ width: "100%", textAlign: "left", marginBottom: 4 }}>
-                        {directory.name}/
+                      <button
+                        key={directory.path}
+                        onClick={() => browse(directory.path)}
+                        disabled={isLoading}
+                        style={{
+                          width: "100%",
+                          textAlign: "left",
+                          padding: "6px 10px",
+                          fontSize: 12,
+                          fontWeight: 500,
+                          background: isLoading ? "var(--bg-tertiary)" : "var(--bg-tertiary)",
+                          color: isLoading ? "var(--text-secondary)" : "var(--text-secondary)",
+                          border: "1px solid var(--border-subtle)",
+                          borderRadius: 6,
+                          cursor: isLoading ? "not-allowed" : "pointer",
+                          transition: "all 0.15s ease",
+                          "&:hover:not(:disabled)": {
+                            background: "var(--bg-secondary)",
+                            color: "var(--text-primary)",
+                            borderColor: "var(--border-color)",
+                          },
+                          "&:focus": {
+                            outline: "none",
+                            ring: "2px solid var(--accent-primary)",
+                            ringOffset: "2px",
+                          },
+                        }}
+                      >
+                        {isLoading ? "Loading..." : `${directory.name}/`}
                       </button>
                     ))
                   )}
                 </div>
                 <div>
-                  <div style={{ fontSize: 12, color: "#a8b3c7", marginBottom: 6 }}>APKs</div>
+                  <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 6 }}>APKs</div>
                   {browserData?.apks?.length === 0 ? (
-                    <div style={{ color: "#8b949e", fontSize: 12 }}>No APKs.</div>
+                    <div style={{ color: "var(--text-secondary)", fontSize: 12 }}>No APKs.</div>
                   ) : (
                     browserData?.apks?.map((apk) => (
-                      <button key={apk.path} onClick={() => selectApk(apk.path)} style={{ width: "100%", textAlign: "left", marginBottom: 4 }}>
-                        {apk.name}
+                      <button
+                        key={apk.path}
+                        onClick={() => selectApk(apk.path)}
+                        disabled={isLoading}
+                        style={{
+                          width: "100%",
+                          textAlign: "left",
+                          padding: "6px 10px",
+                          fontSize: 12,
+                          fontWeight: 500,
+                          background: isLoading ? "var(--bg-tertiary)" : "var(--bg-tertiary)",
+                          color: isLoading ? "var(--text-secondary)" : "var(--text-secondary)",
+                          border: "1px solid var(--border-subtle)",
+                          borderRadius: 6,
+                          cursor: isLoading ? "not-allowed" : "pointer",
+                          transition: "all 0.15s ease",
+                          "&:hover:not(:disabled)": {
+                            background: "var(--bg-secondary)",
+                            color: "var(--text-primary)",
+                            borderColor: "var(--border-color)",
+                          },
+                          "&:focus": {
+                            outline: "none",
+                            ring: "2px solid var(--accent-primary)",
+                            ringOffset: "2px",
+                          },
+                        }}
+                      >
+                        {isLoading ? "Loading..." : apk.name}
                       </button>
                     ))
                   )}
